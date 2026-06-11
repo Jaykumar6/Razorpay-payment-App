@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Checkout — PayFlow</title>
+  <link rel="stylesheet" href="/css/style.css" />
+  <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+  <style>
+    .checkout-grid { display: grid; grid-template-columns: 1fr 380px; gap: 2rem; padding-bottom: 4rem; }
+    @media (max-width: 768px) { .checkout-grid { grid-template-columns: 1fr; } }
+    .cart-item { display: flex; gap: 1rem; padding: 1rem 0; border-bottom: 1px solid var(--border); }
+    .cart-item:last-of-type { border-bottom: none; }
+    .cart-img { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; background: var(--surface2); flex-shrink: 0; }
+    .cart-info { flex: 1; }
+    .cart-name { font-weight: 600; font-size: 0.92rem; margin-bottom: 0.2rem; }
+    .cart-price { color: var(--muted); font-size: 0.82rem; }
+    .cart-remove { background: none; border: none; color: var(--error); cursor: pointer; font-size: 1.1rem; }
+    .qty-ctrl { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.4rem; }
+    .qty-btn { width: 26px; height: 26px; border: 1px solid var(--border); background: var(--surface2);
+      color: var(--text); border-radius: 6px; cursor: pointer; font-size: 1rem; display: flex; align-items: center; justify-content: center; }
+    .summary-row { display: flex; justify-content: space-between; padding: 0.6rem 0; border-bottom: 1px solid var(--border); font-size: 0.9rem; }
+    .summary-row.total { font-weight: 700; font-size: 1.1rem; border-bottom: none; margin-top: 0.5rem; }
+    .summary-row.discount { color: var(--success); }
+    .empty-cart { text-align: center; padding: 4rem 2rem; color: var(--muted); }
+    .empty-cart p { font-size: 3rem; margin-bottom: 1rem; }
+    .idem-info { font-size: 0.75rem; color: var(--muted); margin-top: 0.5rem; text-align: center; }
+
+    /* ── Coupon box ────────────────────────────────────────────────── */
+    .coupon-box { margin-bottom: 1.25rem; }
+    .coupon-box label { display: block; font-size: 0.82rem; font-weight: 500; color: var(--muted);
+      text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.4rem; }
+    .coupon-row { display: flex; gap: 0.5rem; }
+    .coupon-row input { flex: 1; padding: 0.65rem 0.9rem; background: var(--surface2);
+      border: 1px solid var(--border); border-radius: var(--radius); color: var(--text);
+      font-family: monospace; font-size: 0.9rem; text-transform: uppercase; outline: none; }
+    .coupon-row input:focus { border-color: var(--accent); }
+    .coupon-row input.applied { border-color: var(--success); color: var(--success); }
+    #apply-coupon-btn { padding: 0.65rem 1rem; font-size: 0.82rem; white-space: nowrap; }
+    .coupon-success { font-size: 0.82rem; color: var(--success); margin-top: 0.4rem; }
+    .coupon-error   { font-size: 0.82rem; color: var(--error);   margin-top: 0.4rem; }
+  </style>
+</head>
+<body>
+  <nav id="main-nav"></nav>
+  <div class="container">
+    <div class="page-header">
+      <h1>Checkout</h1>
+      <p>Review your cart and complete payment</p>
+    </div>
+
+    <div id="empty-state" class="empty-cart" style="display:none">
+      <p>🛒</p>
+      <h3>Your cart is empty</h3>
+      <a href="/shop" class="btn btn-primary" style="margin-top:1rem">Browse Shop</a>
+    </div>
+
+    <div id="checkout-content" class="checkout-grid">
+      <!-- Left: Cart Items -->
+      <div>
+        <div class="card">
+          <h3 style="margin-bottom:1rem;font-size:1rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted)">Cart Items</h3>
+          <div id="cart-items"></div>
+        </div>
+      </div>
+
+      <!-- Right: Order Summary -->
+      <div>
+        <div class="card">
+          <h3 style="margin-bottom:1.5rem;font-size:1rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted)">Order Summary</h3>
+
+          <!-- ── Coupon Input ───────────────────────────── -->
+          <div class="coupon-box">
+            <label>🎟️ Coupon Code</label>
+            <div class="coupon-row">
+              <input type="text" id="coupon-input" placeholder="SAVE10" maxlength="20" />
+              <button id="apply-coupon-btn" class="btn btn-outline">Apply</button>
+            </div>
+            <div id="coupon-msg"></div>
+          </div>
+
+          <!-- ── Price Summary ─────────────────────────── -->
+          <div id="summary-rows"></div>
+
+          <div id="alert-box"></div>
+          <button id="pay-btn" class="btn btn-full">💳 Pay with Razorpay</button>
+          <p class="idem-info">🔁 Safe to retry — powered by idempotency</p>
+          <p class="idem-info" style="margin-top:0.3rem">🔒 Secured by 256-bit encryption</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/app.js"></script>
+  <script>
+    var idempotencyKey = null;
+    var appliedCoupon = null;   // { code, discountAmount, finalAmount }
+
+    // ── Render cart ────────────────────────────────────────────────────────────
+    function renderCart() {
+      var cart = getCart();
+      var checkoutContent = document.getElementById("checkout-content");
+      var emptyState = document.getElementById("empty-state");
+
+      if (!cart.length) {
+        checkoutContent.style.display = "none";
+        emptyState.style.display = "block";
+        return;
+      }
+
+      document.getElementById("cart-items").innerHTML = cart.map(function(item) {
+        return '<div class="cart-item">' +
+          '<img src="' + item.image + '" class="cart-img" onerror="this.src=\'https://placehold.co/64x64?text=?\'" />' +
+          '<div class="cart-info">' +
+            '<div class="cart-name">' + item.name + '</div>' +
+            '<div class="cart-price">Rs.' + item.price.toLocaleString("en-IN") +
+              ' x ' + item.quantity + ' = Rs.' + (item.price * item.quantity).toLocaleString("en-IN") + '</div>' +
+            '<div class="qty-ctrl">' +
+              '<button class="qty-btn" data-id="' + item.productId + '" data-delta="-1">-</button>' +
+              '<span style="font-size:0.9rem">' + item.quantity + '</span>' +
+              '<button class="qty-btn" data-id="' + item.productId + '" data-delta="1">+</button>' +
+            '</div>' +
+          '</div>' +
+          '<button class="cart-remove" data-id="' + item.productId + '">X</button>' +
+        '</div>';
+      }).join("");
+
+      renderSummary();
+    }
+
+    // ── Render price summary ───────────────────────────────────────────────────
+    function renderSummary() {
+      var subtotal = cartTotal();
+      var tax, total, discountRow = "";
+
+      if (appliedCoupon) {
+        var afterDiscount = subtotal - appliedCoupon.discountAmount;
+        tax = Math.round(afterDiscount * 0.18);
+        total = afterDiscount + tax;
+        discountRow = '<div class="summary-row discount">' +
+          '<span>🎟️ Coupon (' + appliedCoupon.code + ')</span>' +
+          '<span>- Rs.' + appliedCoupon.discountAmount.toLocaleString("en-IN") + '</span>' +
+        '</div>';
+      } else {
+        tax = Math.round(subtotal * 0.18);
+        total = subtotal + tax;
+      }
+
+      document.getElementById("summary-rows").innerHTML =
+        '<div class="summary-row"><span>Subtotal</span><span>Rs.' + subtotal.toLocaleString("en-IN") + '</span></div>' +
+        discountRow +
+        '<div class="summary-row"><span>GST (18%)</span><span>Rs.' + tax.toLocaleString("en-IN") + '</span></div>' +
+        '<div class="summary-row total"><span>Total</span><span style="color:var(--accent)">Rs.' + total.toLocaleString("en-IN") + '</span></div>' +
+        '<div style="margin:1rem 0"></div>';
+    }
+
+    // ── Apply coupon ───────────────────────────────────────────────────────────
+    async function applyCouponCode() {
+      var code = document.getElementById("coupon-input").value.trim().toUpperCase();
+      var msg = document.getElementById("coupon-msg");
+      var btn = document.getElementById("apply-coupon-btn");
+
+      if (!code) { msg.innerHTML = '<div class="coupon-error">Enter a coupon code.</div>'; return; }
+
+      if (!isLoggedIn()) { window.location.href = "/login"; return; }
+
+      // If same coupon already applied, remove it
+      if (appliedCoupon && appliedCoupon.code === code) {
+        appliedCoupon = null;
+        idempotencyKey = null;
+        document.getElementById("coupon-input").classList.remove("applied");
+        msg.innerHTML = '<div class="coupon-error">Coupon removed.</div>';
+        renderSummary();
+        return;
+      }
+
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner"></span>';
+
+      try {
+        var subtotal = cartTotal();
+        var data = await api("/coupons/apply", {
+          method: "POST",
+          body: JSON.stringify({ code: code, orderAmount: subtotal }),
+        });
+
+        appliedCoupon = { code: data.coupon.code, discountAmount: data.discountAmount };
+        idempotencyKey = null; // reset so new order is created with discount
+
+        document.getElementById("coupon-input").classList.add("applied");
+        msg.innerHTML = '<div class="coupon-success">✅ ' + data.message + ' You save Rs.' + data.discountAmount.toLocaleString("en-IN") + '!</div>';
+        renderSummary();
+
+      } catch (err) {
+        appliedCoupon = null;
+        document.getElementById("coupon-input").classList.remove("applied");
+        msg.innerHTML = '<div class="coupon-error">❌ ' + err.message + '</div>';
+        renderSummary();
+      }
+
+      btn.disabled = false;
+      btn.innerHTML = "Apply";
+    }
+
+    // ── Change qty ─────────────────────────────────────────────────────────────
+    function changeQty(productId, delta) {
+      var cart = getCart();
+      var item = cart.find(function(i) { return i.productId === productId; });
+      if (!item) return;
+      item.quantity = Math.max(1, item.quantity + delta);
+      saveCart(cart);
+      appliedCoupon = null; // reset coupon if cart changes
+      idempotencyKey = null;
+      document.getElementById("coupon-input").value = "";
+      document.getElementById("coupon-input").classList.remove("applied");
+      document.getElementById("coupon-msg").innerHTML = "";
+      renderCart();
+      updateCartBadge();
+    }
+
+    // ── Remove item ────────────────────────────────────────────────────────────
+    function removeItem(productId) {
+      removeFromCart(productId);
+      appliedCoupon = null;
+      idempotencyKey = null;
+      document.getElementById("coupon-input").value = "";
+      document.getElementById("coupon-input").classList.remove("applied");
+      document.getElementById("coupon-msg").innerHTML = "";
+      renderCart();
+    }
+
+    // ── Initiate payment ───────────────────────────────────────────────────────
+    async function initiatePayment() {
+      if (!isLoggedIn()) { window.location.href = "/login"; return; }
+
+      var cart = getCart();
+      if (!cart.length) return;
+
+      var btn = document.getElementById("pay-btn");
+      var alertBox = document.getElementById("alert-box");
+      alertBox.innerHTML = "";
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner"></span> Creating order...';
+
+      if (!idempotencyKey) {
+        idempotencyKey = "checkout_" + Date.now() + "_" + Math.random().toString(36).slice(2);
+      }
+
+      try {
+        var items = cart.map(function(i) {
+          return { productId: i.productId, quantity: i.quantity };
+        });
+
+        var body = { items: items };
+        if (appliedCoupon) body.couponCode = appliedCoupon.code;
+
+        var data = await api("/orders/create", {
+          method: "POST",
+          headers: { "Idempotency-Key": idempotencyKey },
+          body: JSON.stringify(body),
+        });
+
+        var razorpayOrderId = data.order.razorpayOrderId;
+        var amount = data.order.amount;
+        var currency = data.order.currency;
+        var keyId = data.order.keyId;
+        var user = getUser();
+
+        var rzp = new Razorpay({
+          key: keyId,
+          amount: amount,
+          currency: currency,
+          order_id: razorpayOrderId,
+          name: "PayFlow",
+          description: appliedCoupon ? "Coupon: " + appliedCoupon.code : "Order Payment",
+          theme: { color: "#6c63ff" },
+          prefill: {
+            name: user ? user.name : "",
+            email: user ? user.email : "",
+          },
+          handler: async function(response) {
+            try {
+              await api("/payments/verify", {
+                method: "POST",
+                body: JSON.stringify({
+                  razorpay_order_id: response.razorpay_order_id,
+                  razorpay_payment_id: response.razorpay_payment_id,
+                  razorpay_signature: response.razorpay_signature,
+                }),
+              });
+              clearCart();
+              window.location.href = "/success?order=" + razorpayOrderId + "&payment=" + response.razorpay_payment_id;
+            } catch (verifyErr) {
+              alertBox.innerHTML = '<div class="alert alert-error">Verification failed: ' + verifyErr.message + '</div>';
+              btn.disabled = false;
+              btn.innerHTML = "💳 Pay with Razorpay";
+            }
+          },
+          modal: {
+            ondismiss: function() {
+              btn.disabled = false;
+              btn.innerHTML = "💳 Pay with Razorpay";
+            },
+          },
+        });
+
+        rzp.on("payment.failed", async function(response) {
+          await api("/payments/failure", {
+            method: "POST",
+            body: JSON.stringify({ razorpay_order_id: razorpayOrderId, error: response.error }),
+          });
+          window.location.href = "/failure?order=" + razorpayOrderId;
+        });
+
+        rzp.open();
+        btn.disabled = false;
+        btn.innerHTML = "💳 Pay with Razorpay";
+
+      } catch (err) {
+        alertBox.innerHTML = '<div class="alert alert-error">' + err.message + '</div>';
+        btn.disabled = false;
+        btn.innerHTML = "💳 Pay with Razorpay";
+      }
+    }
+
+    // ── Event listeners ────────────────────────────────────────────────────────
+    document.getElementById("pay-btn").addEventListener("click", initiatePayment);
+    document.getElementById("apply-coupon-btn").addEventListener("click", applyCouponCode);
+
+    document.getElementById("coupon-input").addEventListener("keydown", function(e) {
+      if (e.key === "Enter") applyCouponCode();
+    });
+
+    document.addEventListener("click", function(e) {
+      if (e.target.classList.contains("cart-remove")) removeItem(e.target.dataset.id);
+      if (e.target.classList.contains("qty-btn")) changeQty(e.target.dataset.id, Number(e.target.dataset.delta));
+    });
+
+    // ── Init ───────────────────────────────────────────────────────────────────
+    renderCart();
+  </script>
+</body>
+</html>

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+  <link rel="manifest" href="/site.webmanifest">
+
+  <title>PayFlow — Razorpay</title>
+  <link rel="stylesheet" href="/css/style.css" />
+
+  <style>
+    .hero {
+      min-height: calc(100vh - 64px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 4rem 1.5rem;
+      background: radial-gradient(
+        ellipse 80% 60% at 50% 0%,
+        rgba(108, 99, 255, 0.18) 0%,
+        transparent 70%
+      );
+    }
+
+    .hero h1 {
+      font-size: clamp(2.5rem, 6vw, 4.5rem);
+      font-weight: 800;
+      line-height: 1.1;
+      margin-bottom: 1.25rem;
+      background: linear-gradient(135deg, var(--white) 40%, var(--muted));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .hero p {
+      font-size: 1.1rem;
+      color: var(--muted);
+      max-width: 520px;
+      margin-bottom: 2.5rem;
+    }
+
+    .hero-cta {
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+  </style>
+</head>
+
+<body>
+  <nav id="main-nav"></nav>
+
+  <div class="hero">
+    <h1>Seamless Payments<br />Built for India</h1>
+
+    <p>
+      Full-stack payment app with authentication, Razorpay gateway,
+      webhooks, and idempotency baked in.
+    </p>
+
+    <div class="hero-cta">
+      <a href="/shop" class="btn btn-primary">Browse Shop →</a>
+      <a href="/register" class="btn btn-outline">Get Started</a>
+    </div>
+  </div>
+
+  <script src="/js/app.js"></script>
+</body>
+</html>

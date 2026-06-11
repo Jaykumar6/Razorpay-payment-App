@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+<link rel="manifest" href="/site.webmanifest">
+  <title>Payment Failed — PayFlow</title>
+  <link rel="stylesheet" href="/css/style.css" />
+  <style>
+    .fail-wrap {
+      min-height: calc(100vh - 64px);
+      display: flex; align-items: center; justify-content: center;
+      background: radial-gradient(ellipse 60% 50% at 50% 30%, rgba(255,77,109,0.08) 0%, transparent 70%);
+    }
+    .fail-card {
+      background: var(--surface); border: 1px solid rgba(255,77,109,0.3);
+      border-radius: 24px; padding: 3rem 2.5rem;
+      max-width: 460px; width: 100%; text-align: center;
+    }
+    .fail-icon {
+      width: 80px; height: 80px;
+      background: rgba(255,77,109,0.1); border: 2px solid var(--error);
+      border-radius: 50%; display: flex; align-items: center; justify-content: center;
+      font-size: 2.2rem; margin: 0 auto 1.5rem;
+    }
+    .fail-card h2 { font-size: 1.8rem; color: var(--error); margin-bottom: 0.5rem; }
+    .fail-card p { color: var(--muted); margin-bottom: 2rem; }
+    .cta-group { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <nav id="main-nav"></nav>
+  <div class="fail-wrap">
+    <div class="fail-card">
+      <div class="fail-icon">✕</div>
+      <h2>Payment Failed</h2>
+      <p>Something went wrong with your payment. No charges were made to your account.</p>
+      <div class="cta-group">
+        <a href="/checkout" class="btn btn-primary">Try Again</a>
+        <a href="/shop" class="btn btn-outline">Back to Shop</a>
+      </div>
+    </div>
+  </div>
+  <script src="/js/app.js"></script>
+</body>
+</html>
