@@ -1,16 +1,17 @@
-const mongoose = require("mongoose");
-const logger = require("../utils/logger");
+import dns from "dns";
+import mongoose from "mongoose";
 
-const connectDB = async () => {
+dns.setServers(["8.8.8.8", "1.1.1.1"]);
+
+export async function connectDB() {
   try {
-    const conn = await mongoose.connect(process.env.MONGO_URI, {
-      serverSelectionTimeoutMS: 5000,
+    await mongoose.connect(process.env.MONGO_URI, {
+      serverSelectionTimeoutMS: 5000
     });
-    logger.info(`MongoDB connected: ${conn.connection.host}`);
-  } catch (err) {
-    logger.error(`MongoDB connection failed: ${err.message}`);
+
+    console.log("MongoDB connected successfully");
+  } catch (error) {
+    console.error("MongoDB connection failed:", error.message);
     process.exit(1);
   }
-};
-
-module.exports = { connectDB };
+}
